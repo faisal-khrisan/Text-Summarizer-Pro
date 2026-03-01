@@ -2,7 +2,11 @@ __pycache__/
 *.pyc
 uploads/
 venv/
+.venv/
 .env
 .DS_Store
 .vscode/
 .idea/
+
+# HF Transformers model cache (large files, downloaded on first run)
+models/

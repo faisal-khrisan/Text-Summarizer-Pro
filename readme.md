@@ -2,56 +2,65 @@
 
 ![Python](https://img.shields.io/badge/Python-3.8%2B-blue)
 ![Flask](https://img.shields.io/badge/Flask-2.0%2B-green)
+![HuggingFace](https://img.shields.io/badge/🤗_Transformers-Local_AI-orange)
 ![Status](https://img.shields.io/badge/Status-Active-success)
 
-**Text Summarizer Pro** is a powerful, locally-hosted web application that uses advanced NLP and OCR technologies to summarize text from various sources including raw text, PDF documents, and images.
+**Text Summarizer Pro** is a powerful, locally-hosted web application that uses advanced NLP, AI, and OCR technologies to summarize text from various sources including raw text, PDF documents, and images. All processing runs **100% locally** — no data leaves your machine.
 
-##  Key Features
+## ✨ Key Features
 
-*   **Hybrid Summarization Engine**:
-    *   **LSA (Latent Semantic Analysis)** for structured text and PDFs.
-    *   **TextRank** for noisy text (OCR output) to maintain coherence.
+*   **Dual Summarization Engines**:
+    *   🔹 **Classic (Extractive)**: LSA & TextRank via Sumy — picks the most important sentences from the original text.
+    *   🔸 **AI (Abstractive)**: Hugging Face Transformers (DistilBART) — generates new, concise sentences that capture the meaning. Runs **fully local**, no API keys needed.
 *   **Smart OCR Integration**:
     *   Powered by **Tesseract OCR**.
     *   Automatic image upscaling (4x) for small images/thumbnails.
     *   Intelligent text cleaning to remove gibberish.
 *   **Professional UI**:
-    *   Modern **Dark Mode** interface.
+    *   Modern, clean interface with engine toggle.
     *   Responsive design with real-time word count and sentiment analysis.
     *   Drag-and-drop file support.
 *   **Privacy-First**: All processing happens locally on your machine. No data is sent to external clouds.
 
-##  Tech Stack
+## 🛠 Tech Stack
 
 *   **Backend**: Flask (Python)
-*   **NLP**: Sumy, NLTK, TextBlob
+*   **AI Summarization**: Hugging Face Transformers (`sshleifer/distilbart-cnn-12-6`)
+*   **Classic NLP**: Sumy (LSA, TextRank), NLTK, TextBlob
 *   **OCR**: Tesseract, Pillow (PIL), pdfplumber
-*   **Frontend**: HTML5, CSS3 (Custom Dark Theme), Vanilla JS
+*   **Frontend**: HTML5, CSS3 (Custom Theme), Vanilla JS
 
-##  Installation
+## 📦 Installation
 
 1.  **Clone the repository**:
     ```bash
-    git clone https://github.com/YourUsername/Text-Summarizer-Pro.git
+    git clone https://github.com/faisal-khrisan/Text-Summarizer-Pro.git
     cd Text-Summarizer-Pro
     ```
 
-2.  **Install Python Dependencies**:
+2.  **Create a virtual environment** (recommended):
+    ```bash
+    python -m venv .venv
+    .venv\Scripts\activate   # Windows
+    # source .venv/bin/activate  # macOS/Linux
+    ```
+
+3.  **Install Python Dependencies**:
     ```bash
     pip install -r requirements.txt
     ```
 
-3.  **Install Tesseract OCR**:
+4.  **Install Tesseract OCR**:
     *   Download and install [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki).
     *   Ensure `tesseract.exe` is in your system PATH or at default location.
 
-4.  **Download NLTK Data** (First run only):
+5.  **Download NLTK Data** (First run only):
     ```python
     import nltk
     nltk.download('punkt')
     ```
 
-##   Usage
+## 🚀 Usage
 
 1.  **Start the Application**:
     ```bash
@@ -66,8 +75,14 @@
     *   **PDF**: Upload a digital PDF document.
     *   **Image**: Upload a screenshot or scanned image (OCR will activate).
 
-##  Security Note
+4.  **Choose your engine**:
+    *   **Classic** — fast, extractive, picks key sentences.
+    *   **✨ AI** — abstractive, generates a rewritten summary using a local Transformer model.
+
+> **Note**: The AI engine downloads the model (~1.2GB) on the first run. After that, it runs entirely offline from local cache.
+
+## 🔒 Security Note
 This application is designed for local use. The `SECRET_KEY` in `app.py` should be changed via environment variables if deploying to a public server.
 
-##  License
+## 📄 License
 This project is open source and available under the [MIT License](LICENSE).

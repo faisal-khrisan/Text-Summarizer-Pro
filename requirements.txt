@@ -1,5 +1,5 @@
 # Text Summarizer Pro - Dependencies
-# Professional Edition v2
+# Professional Edition v3
 
 # Core Framework
 flask>=2.0.0
@@ -9,11 +9,16 @@ Werkzeug>=2.0.0
 nltk>=3.8
 textblob>=0.17.0
 
-# Semantic Summarization (LSA - not TF-IDF)
+# Semantic Summarization (Classic Engine - Extractive)
 sumy>=0.11.0
 
-# OCR Engine (Fast & Accurate)
-easyocr>=1.7.0
+# AI Summarization (Hugging Face Transformers - Abstractive, Local)
+transformers>=4.30.0
+sentencepiece>=0.1.99
+
+# OCR Engine (Tesseract)
+pytesseract>=0.3.10
+
 
 # PDF Processing
 pdfplumber>=0.10.0
@@ -21,7 +26,7 @@ pdfplumber>=0.10.0
 # Image Processing
 Pillow>=9.0.0
 
-# PyTorch (required by EasyOCR - CPU version for speed)
+# PyTorch (required by Transformers - CPU version)
 torch
 torchvision
 

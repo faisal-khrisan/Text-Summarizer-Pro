@@ -1,10 +1,11 @@
 """
 Text Summarizer Pro - Professional Edition
-Developed by Mohammed Moota
 
 Architecture:
-- OCR: EasyOCR (fast, accurate, offline)
-- Summarization: Sumy LSA (semantic analysis, not TF-IDF)
+- OCR: Tesseract (fast, accurate, offline)
+- Summarization:
+    * Classic: Sumy LSA / TextRank (extractive)
+    * AI: Hugging Face Transformers DistilBART (abstractive, local)
 - PDF: pdfplumber + OCR fallback for scanned documents
 - Sentiment: TextBlob
 """
@@ -13,6 +14,7 @@ import os
 import re
 import io
 import tempfile
+import threading
 from flask import Flask, render_template, request, flash
 from werkzeug.utils import secure_filename
 from textblob import TextBlob
@@ -30,6 +32,9 @@ from sumy.summarizers.text_rank import TextRankSummarizer
 from sumy.summarizers.lsa import LsaSummarizer
 from sumy.nlp.stemmers import Stemmer
 from sumy.utils import get_stop_words
+
+# Hugging Face Transformers Summarization (Local AI)
+from summarizer_engine import generate_transformers_summary, preload_model
 
 # Image Processing
 from PIL import Image
@@ -292,46 +297,60 @@ def extract_text_from_pdf(pdf_path):
         print(f"[PDF] Error: {e}", flush=True)
         return f"PDF Error: {str(e)}", False
 
-# ============== SUMMARIZATION (SEMANTIC) ==============
+# ============== SUMMARIZATION ==============
 
-def generate_summary(text, source_type='text', num_sentences=3):
+def generate_summary(text, source_type='text', num_sentences=3, engine='classic'):
     """
-    Generate summary using hybrid strategy:
-    - Text/PDF: Use LSA (previous method, better for structured content)
-    - Image: Use TextRank (better for noisy/OCR content)
+    Generate summary using the selected engine:
+    
+    Engine = 'classic':
+        - Text/PDF: LSA (Latent Semantic Analysis) — extractive
+        - Image: TextRank (graph-based) — extractive
+    
+    Engine = 'ai':
+        - Hugging Face Transformers DistilBART — abstractive, local
     """
     if not text or len(text.strip()) < 20:
-        return text
+        return text, engine
     
+    # ---- AI Engine (Hugging Face Transformers) ----
+    if engine == 'ai':
+        try:
+            print(f"[SUMMARY] Using AI engine (Transformers) for {source_type}", flush=True)
+            summary = generate_transformers_summary(
+                text,
+                min_length=30,
+                max_length=150,
+                num_sentences=num_sentences,
+            )
+            return summary.strip(), 'ai'
+        except Exception as e:
+            print(f"[SUMMARY] AI engine failed: {e}. Falling back to classic.", flush=True)
+            engine = 'classic'  # Fallback
+    
+    # ---- Classic Engine (Sumy LSA / TextRank) ----
     try:
-        # Parse text
         parser = PlaintextParser.from_string(text, Tokenizer(LANGUAGE))
         
-        # Select summarizer based on source
         if source_type in ['pdf', 'text']:
-            # Use LSA for clean/structured text (User Request)
             print(f"[SUMMARY] Using LSA algorithm for {source_type}", flush=True)
             summary_sentences = lsa_summarizer(parser.document, num_sentences)
         else:
-            # Use TextRank for Images (OCR text) which often lacks structure
             print(f"[SUMMARY] Using TextRank algorithm for {source_type}", flush=True)
             summary_sentences = text_rank_summarizer(parser.document, num_sentences)
         
-        # Join sentences
         summary = ' '.join(str(sentence) for sentence in summary_sentences)
         
         if not summary.strip():
-            # Fallback: return first few sentences
             sentences = text.split('.')
             summary = '. '.join(sentences[:num_sentences]) + '.'
         
-        return summary.strip()
+        return summary.strip(), 'classic'
         
     except Exception as e:
         print(f"[SUMMARY] Error: {e}", flush=True)
-        # Fallback to simple extraction
         sentences = text.split('.')
-        return '. '.join(sentences[:num_sentences]) + '.'
+        return '. '.join(sentences[:num_sentences]) + '.', 'classic'
 
 # ============== SENTIMENT ANALYSIS ==============
 
@@ -362,9 +381,7 @@ def analyze_sentiment(text):
 def index():
     return render_template('index.html', summary=None)
 
-@app.route('/about')
-def about():
-    return render_template('about.html')
+
 
 @app.route('/summarize', methods=['POST'])
 def summarize():
@@ -487,8 +504,13 @@ def summarize():
     except ValueError:
         num_sentences = 3
     
-    # ===== GENERATE SUMMARY (HYBRID) =====
-    summary = generate_summary(text, source, num_sentences)
+    # Get engine choice (classic or ai)
+    engine = request.form.get('engine', 'classic')
+    if engine not in ('classic', 'ai'):
+        engine = 'classic'
+    
+    # ===== GENERATE SUMMARY =====
+    summary, engine_used = generate_summary(text, source, num_sentences, engine)
     summary_word_count = get_word_count(summary)
     
     # ===== SENTIMENT ANALYSIS =====
@@ -498,7 +520,7 @@ def summarize():
     # ===== STATISTICS =====
     compression = round((1 - summary_word_count / text_word_count) * 100, 1) if text_word_count > 0 else 0
     
-    print(f"[RESULT] Summary: {summary_word_count} words, Compression: {compression}%", flush=True)
+    print(f"[RESULT] Engine: {engine_used}, Summary: {summary_word_count} words, Compression: {compression}%", flush=True)
     
     return render_template('index.html',
                            summary=summary,
@@ -512,10 +534,16 @@ def summarize():
                            compression_ratio=compression,
                            num_sentences=num_sentences,
                            source=source,
-                           used_ocr=used_ocr)
+                           used_ocr=used_ocr,
+                           engine_used=engine_used)
 
 if __name__ == '__main__':
-    # Pre-warm OCR engine (optional, for faster first request)
-    print("[STARTUP] Text Summarizer Pro v2 starting...", flush=True)
-    print("[STARTUP] Architecture: EasyOCR + Sumy LSA (Semantic Summarization)", flush=True)
+    print("[STARTUP] Text Summarizer Pro v3 starting...", flush=True)
+    print("[STARTUP] Engines: Classic (Sumy LSA/TextRank) + AI (HF Transformers DistilBART)", flush=True)
+    
+    # Pre-load the AI model in a background thread (optional, for faster first request)
+    print("[STARTUP] Pre-loading AI model in background...", flush=True)
+    preload_thread = threading.Thread(target=preload_model, daemon=True)
+    preload_thread.start()
+    
     app.run(debug=True)
